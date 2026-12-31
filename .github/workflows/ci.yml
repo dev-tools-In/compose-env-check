@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x86_64
+          - os: macos-latest
+            platform: macos-arm64
+          - os: windows-latest
+            platform: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Run sample and compare with Docker Compose
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -eu
+          cli=./target/release/compose-env-check
+          "$cli" --no-shell --env-file examples/.env.example -f examples/compose.yaml
+          docker compose --env-file examples/.env.example -f examples/compose.yaml config --quiet
+          status=0
+          "$cli" --no-shell --no-env-file -f examples/compose.yaml || status=$?
+          test "$status" = 1
+          if docker compose --env-file /dev/null -f examples/compose.yaml config --quiet 2>error.log; then
+            exit 1
+          fi
+          grep DEMO_PORT error.log
+      - name: Archive Unix binary
+        if: runner.os != 'Windows'
+        run: tar -czf compose-env-check-${{ matrix.platform }}.tar.gz README.md LICENSE -C target/release compose-env-check
+      - name: Archive Windows binary
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path README.md,LICENSE,target/release/compose-env-check.exe -DestinationPath compose-env-check-${{ matrix.platform }}.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: ${{ matrix.platform }}
+          path: compose-env-check-${{ matrix.platform }}.*
+          if-no-files-found: error
+          retention-days: 7

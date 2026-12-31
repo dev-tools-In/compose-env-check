@@ -1,0 +1,7 @@
+services:
+  web:
+    image: "nginx:${DEMO_TAG:-alpine}"
+    ports:
+      - "${DEMO_PORT:?choose a port}:80"
+    environment:
+      WELCOME: "$DEMO_GREETING"
