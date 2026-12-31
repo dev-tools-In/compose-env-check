@@ -70,4 +70,8 @@ See Docker's [interpolation rules](https://docs.docker.com/reference/compose-fil
 
 ## Development
 
-Run `cargo test --locked`, `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings`. Licensed under [MIT](LICENSE).
+Run `cargo test --locked`, `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings`.
+
+To release, raise `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, and merge to `main`. The CI run on `main` keeps an archive for each platform for 7 days. Download the three archives, write their hashes to `SHA256SUMS`, and attach all four files to a GitHub release with a `vX.Y.Z` tag. Update the tag in the install command above.
+
+Licensed under [MIT](LICENSE).
